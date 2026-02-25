@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ava Comment Picker with Google Sheet</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 30px;
+            background-color: #f5f5f5;
+            margin: 0;
+        }
+        h1 { color: #333; text-align: center; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        .db-status {
+            background: #e8f5e9; padding: 15px 20px; border-radius: 8px; margin: 15px 0;
+            font-size: 14px; color: #2e7d32; display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: wrap; border-left: 4px solid #4CAF50;
+        }
+        .status-indicator {
+            display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+            background-color: #4CAF50; box-shadow: 0 0 5px #4CAF50; margin-right: 8px;
+        }
+        
+        .control-panel {
+            background: white; padding: 25px; border-radius: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 25px; text-align: center;
+        }
+        .button-group {
+            display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; margin: 20px 0;
+        }
+        button {
+            padding: 12px 30px; font-size: 18px; border: none; border-radius: 50px;
+            cursor: pointer; transition: 0.2s; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        #spinBtn { background-color: #4CAF50; color: white; }
+        #spinBtn:hover { background-color: #45a049; transform: scale(1.02); }
+        #copyBtn { background-color: #008CBA; color: white; }
+        #copyBtn:hover { background-color: #0077a3; transform: scale(1.02); }
+        #syncBtn { background-color: #FF9800; color: white; }
+        #syncBtn:hover { background-color: #e68900; transform: scale(1.02); }
+        #exportBtn { background-color: #9C27B0; color: white; }
+        #exportBtn:hover { background-color: #7b1fa2; transform: scale(1.02); }
+        #resetBtn { background-color: #e53935; color: white; }
+        #resetBtn:hover { background-color: #c62828; transform: scale(1.02); }
+        
+        #result {
+            font-size: 32px; padding: 30px; margin: 20px auto; border: 4px solid #333;
+            border-radius: 15px; background-color: white; max-width: 700px; direction: rtl;
+            word-break: break-word; box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            min-height: 80px; display: flex; align-items: center; justify-content: center;
+        }
+        
+        .stats-dashboard {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px; margin: 25px 0;
+        }
+        .stat-card {
+            background: white; padding: 20px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); text-align: center;
+        }
+        .stat-number { font-size: 36px; font-weight: bold; color: #333; margin: 10px 0; }
+        .stat-label { color: #666; font-size: 14px; }
+        
+        .charts-section {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 25px 0;
+        }
+        .chart-card {
+            background: white; padding: 20px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .chart-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: #333; }
+        .bar-container { margin: 8px 0; display: flex; align-items: center; }
+        .bar-label { width: 80px; font-size: 12px; color: #666; }
+        .bar {
+            height: 25px; background-color: #4CAF50; border-radius: 4px;
+            min-width: 4px; transition: width 0.3s;
+        }
+        .bar-value { margin-left: 10px; font-size: 12px; color: #666; }
+        
+        .history-section {
+            background: white; padding: 20px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin: 25px 0;
+        }
+        .table-container {
+            max-height: 400px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th {
+            background-color: #f8f9fa; padding: 12px; text-align: left;
+            position: sticky; top: 0; z-index: 10;
+        }
+        td { padding: 10px 12px; border-bottom: 1px solid #eee; }
+        tr:hover { background-color: #f5f5f5; }
+        
+        .footer { text-align: center; margin-top: 30px; color: #777; font-size: 14px; }
+        .beep-toggle {
+            margin: 10px 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4CAF50;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Ava Comment Picker with Google Sheet</h1>
+        <div class="subtitle">Unlimited storage • Beep on spin • Auto-save</div>
+
+        <!-- Database Status -->
+        <div class="db-status">
+            <span>
+                <span class="status-indicator"></span>
+                <strong>✅ Connected to Google Apps Script</strong>
+                <span id="loadingSpinner" class="loading-spinner" style="display: none;"></span>
+            </span>
+            <span id="recordCount">📝 Total records: 0</span>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <div id="result">✨ Click SPIN to start</div>
+            
+            <div class="beep-toggle">
+                <label for="beepCheckbox">🔊 Enable beep sound</label>
+                <input type="checkbox" id="beepCheckbox" checked>
+            </div>
+            
+            <div class="button-group">
+                <button id="spinBtn" onclick="spinAndLog()">🎲 SPIN & SAVE</button>
+                <button id="copyBtn" onclick="copyResult()">📋 Copy</button>
+                <button id="syncBtn" onclick="syncFromDatabase()">🔄 Refresh Data</button>
+                <button id="exportBtn" onclick="exportToCSV()">💾 Download CSV</button>
+                <button id="resetBtn" onclick="resetAllData()">🗑️ Reset All</button>
+            </div>
+        </div>
+
+        <!-- Stats Dashboard -->
+        <div class="stats-dashboard">
+            <div class="stat-card">
+                <div class="stat-number" id="totalComments">0</div>
+                <div class="stat-label">Total Comments</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="todayComments">0</div>
+                <div class="stat-label">Today's Comments</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="avgPerDay">0</div>
+                <div class="stat-label">Avg/Day</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="lastSync">-</div>
+                <div class="stat-label">Last Sync</div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-section">
+            <div class="chart-card">
+                <div class="chart-title">📅 Last 7 Days</div>
+                <div id="dailyChart"></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">⏰ Today by Hour</div>
+                <div id="hourlyChart"></div>
+            </div>
+        </div>
+
+        <!-- History Table -->
+        <div class="history-section">
+            <h3>📜 Recent Comments</h3>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Date</th>
+                            <th>Hour</th>
+                            <th>Comment</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr><td colspan="4">Loading data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer">
+            💾 Data saves to your private Google Sheet • Unlimited • Free
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // YOUR 60+ COMMENTS
+        // ============================================
+        const comments = [
+            "ئاڤا یەکەمە", "ئاڤا یەکەمینە", "ئاڤا ئێكەمە", "ئاڤا ئێكەمینە",
+            "اڤا یەکەمە", "اڤا یەکەمینە", "اڤا ئێكەمە", "اڤا ئێكەمینە",
+            "Ava yekeme", "Ava yekemine", "Ava ekeme", "Ava ekemine",
+            "Ava yekeme 🥇", "Ava yekeme 💯", "🥇 Ava yekeme", "💯 Ava yekeme",
+            "Ava ekeme 🏆", "🔥 Ava ekeme", "Ava yekemin e ✨", "✨ Ava yekemine",
+            "🥇 ئاڤا یەکەمە", "💯 ئاڤا یەکەمە", "🏆 ئاڤا یەکەمە", "🔥 ئاڤا یەکەمە",
+            "🏅 ئاڤا یەکەمە", "👑 ئاڤا یەکەمە", "⚡ ئاڤا یەکەمە", "✨ ئاڤا یەکەمە",
+            "💪 ئاڤا یەکەمە", "🎯 ئاڤا یەکەمە", "💜 ئاڤا یەکەمە", "❤️ ئاڤا یەکەمە",
+            "ئاڤا یەکەمە 🥇", "ئاڤا یەکەمە 💯", "ئاڤا یەکەمە 🏆", "ئاڤا یەکەمە 🔥",
+            "ئاڤا یەکەمە 🏅", "ئاڤا یەکەمە 👑", "ئاڤا یەکەمە ⚡", "ئاڤا یەکەمە ✨",
+            "ئاڤا یەکەمە 💪", "ئاڤا یەکەمە 🎯", "ئاڤا یەکەمە 💜", "ئاڤا یەکەمە ❤️",
+            "🥇 ئاڤا ئێكەمە", "💯 ئاڤا ئێكەمە", "🏆 ئاڤا ئێكەمە", "🔥 ئاڤا ئێكەمە",
+            "🏅 ئاڤا ئێكەمە", "👑 ئاڤا ئێكەمە", "⚡ ئاڤا ئێكەمە", "✨ ئاڤا ئێكەمە",
+            "ئاڤا ئێكەمە 🥇", "ئاڤا ئێكەمە 💯", "ئاڤا ئێكەمە 🏆", "ئاڤا ئێكەمە 🔥",
+            "ئاڤا ئێكەمە 🏅", "ئاڤا ئێكەمە 👑", "ئاڤا ئێكەمە ⚡", "ئاڤا ئێكەمە ✨"
+        ];
+
+        // ============================================
+        // YOUR GOOGLE APPS SCRIPT URL (UPDATED)
+        // ============================================
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFRSNaS1aM_VGyrsp5YKbJIb8vNns3KgnhJSWz6bVQOlJxmuGMqVpBRiP5bWAkQalq/exec';
+        
+        // Local data cache
+        let commentLogs = [];
+
+        // ===== date helpers =====
+        function isoDate(d = new Date()) {
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function localizeDate(iso) {
+            const dt = new Date(iso);
+            if (isNaN(dt)) return iso;
+            return dt.toLocaleDateString();
+        }
+
+        // ============================================
+        // BEEP FUNCTION
+        // ============================================
+        function playBeep() {
+            const beepEnabled = document.getElementById('beepCheckbox').checked;
+            if (!beepEnabled) return;
+            
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        async function init() {
+            loadLocalBackup();
+            updateAllDisplays();
+            await loadFromDatabase();
+        }
+
+        // ============================================
+        // DATABASE FUNCTIONS
+        // ============================================
+        async function loadFromDatabase() {
+            document.getElementById('loadingSpinner').style.display = 'inline-block';
+            
+            try {
+                const response = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now());
+                const data = await response.json();
+
+                if (data && data.length > 1) {
+                    const rows = data.slice(1);
+                    const fetched = rows.map(row => ({
+                        id: row[5] || Date.now() + Math.random(),
+                        timestamp: row[0] || new Date().toISOString(),
+                        date: row[1] ? isoDate(new Date(row[1])) : isoDate(),
+                        time: row[2] || new Date().toLocaleTimeString(),
+                        hour: parseInt(row[3]) || new Date().getHours(),
+                        comment: row[4] || ''
+                    }));
+
+                    const map = {};
+                    commentLogs.forEach(l => { map[l.id] = l; });
+                    fetched.forEach(l => { map[l.id] = l; });
+                    commentLogs = Object.values(map);
+
+                    localStorage.setItem('commentLogs', JSON.stringify(commentLogs));
+                }
+                
+                updateAllDisplays();
+                document.getElementById('lastSync').innerText = new Date().toLocaleTimeString();
+
+            } catch (error) {
+                console.error('Error loading from Apps Script:', error);
+            } finally {
+                document.getElementById('loadingSpinner').style.display = 'none';
+            }
+        }
+
+        async function saveToDatabase(entry) {
+            try {
+                await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        Timestamp: entry.timestamp,
+                        Date: entry.date,
+                        Time: entry.time,
+                        Hour: entry.hour,
+                        Comment: entry.comment,
+                        'Comment ID': entry.id
+                    })
+                });
+            } catch (error) {
+                console.error('Error saving to Apps Script:', error);
+            }
+        }
+
+        function loadLocalBackup() {
+            try {
+                const saved = localStorage.getItem('commentLogs');
+                if (saved) {
+                    commentLogs = JSON.parse(saved);
+                }
+            } catch (e) {}
+        }
+
+        // ============================================
+        // MAIN FUNCTIONS
+        // ============================================
+        async function spinAndLog() {
+            playBeep();
+
+            const randomIndex = Math.floor(Math.random() * comments.length);
+            const selectedComment = comments[randomIndex];
+
+            const now = new Date();
+            const logEntry = {
+                id: Date.now() + Math.random(),
+                timestamp: now.toISOString(),
+                date: isoDate(now),
+                time: now.toLocaleTimeString(),
+                hour: now.getHours(),
+                comment: selectedComment
+            };
+
+            commentLogs.push(logEntry);
+            localStorage.setItem('commentLogs', JSON.stringify(commentLogs));
+            saveToDatabase(logEntry);
+
+            document.getElementById('result').innerText = selectedComment;
+            updateAllDisplays();
+        }
+
+        function copyResult() {
+            const resultText = document.getElementById('result').innerText;
+            if (resultText.includes('SPIN')) {
+                alert('Please spin first!');
+                return;
+            }
+            
+            navigator.clipboard.writeText(resultText).then(() => {
+                const btn = document.getElementById('copyBtn');
+                const original = btn.innerText;
+                btn.innerText = '✅ Copied!';
+                setTimeout(() => btn.innerText = original, 1500);
+            });
+        }
+
+        async function syncFromDatabase() {
+            await loadFromDatabase();
+        }
+
+        function exportToCSV() {
+            if (commentLogs.length === 0) {
+                alert('No data to export');
+                return;
+            }
+            
+            let csv = 'Timestamp,Date,Time,Hour,Comment,Comment ID\n';
+            commentLogs.forEach(log => {
+                csv += `${log.timestamp},${log.date},${log.time},${log.hour},"${log.comment}",${log.id}\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ava_logs_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+        }
+
+        // ============================================
+        // FIXED RESET FUNCTION
+        // ============================================
+        async function resetAllData() {
+            if (!confirm('⚠️ This will DELETE ALL COMMENTS from your Google Sheet!\n\nAre you absolutely sure?')) {
+                return;
+            }
+
+            document.getElementById('loadingSpinner').style.display = 'inline-block';
+            
+            try {
+                // Trigger Apps Script via GET (DELETE often fails due to CORS).
+                // Try a normal fetch GET first; if CORS blocks it, use an image fallback.
+                const deleteUrl = APPS_SCRIPT_URL + '?action=deleteAll';
+                try {
+                    await fetch(deleteUrl, { method: 'GET', cache: 'no-cache' });
+                } catch (e) {
+                    // Fallback: image request to trigger the URL without XHR/CORS
+                    await new Promise(resolve => {
+                        const img = new Image();
+                        img.onload = img.onerror = () => resolve();
+                        img.src = deleteUrl + '&_=' + Date.now();
+                    });
+                }
+
+                // Clear local data
+                commentLogs = [];
+                localStorage.removeItem('commentLogs');
+                
+                // Update display
+                updateAllDisplays();
+                document.getElementById('result').innerText = '✨ Database cleared';
+                
+                alert('✅ All data has been deleted from your Google Sheet!');
+                
+            } catch (error) {
+                console.error('Error resetting database:', error);
+                alert('❌ Error clearing Google Sheet. Please check console.');
+            } finally {
+                document.getElementById('loadingSpinner').style.display = 'none';
+            }
+        }
+
+        // ============================================
+        // DISPLAY FUNCTIONS
+        // ============================================
+        function updateAllDisplays() {
+            document.getElementById('totalComments').innerText = commentLogs.length;
+
+            const today = isoDate();
+            const todayCount = commentLogs.filter(l => l.date === today).length;
+            document.getElementById('todayComments').innerText = todayCount;
+
+            if (commentLogs.length > 0) {
+                const dates = [...new Set(commentLogs.map(l => l.date))];
+                document.getElementById('avgPerDay').innerText = (commentLogs.length / dates.length).toFixed(1);
+            }
+
+            document.getElementById('recordCount').innerHTML = `📝 Total records: ${commentLogs.length}`;
+
+            updateDailyChart();
+            updateHourlyChart();
+
+            const history = commentLogs.slice(-50).reverse();
+            let html = '';
+            history.forEach(log => {
+                html += `<tr><td>${log.time}</td><td>${localizeDate(log.date)}</td><td>${log.hour}:00</td><td style="direction:rtl">${log.comment}</td></tr>`;
+            });
+            document.getElementById('historyBody').innerHTML = html || '<tr><td colspan="4">No data yet</td></tr>';
+        }
+
+        function updateDailyChart() {
+            const last7Days = {};
+            const todayIso = isoDate();
+
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(todayIso);
+                date.setDate(date.getDate() - i);
+                last7Days[isoDate(date)] = 0;
+            }
+
+            commentLogs.forEach(log => {
+                if (last7Days.hasOwnProperty(log.date)) {
+                    last7Days[log.date]++;
+                }
+            });
+
+            const maxCount = Math.max(...Object.values(last7Days), 1);
+            let html = '';
+            
+            Object.entries(last7Days).forEach(([date, count]) => {
+                const barWidth = Math.max(20, (count / maxCount) * 200);
+                html += `<div class="bar-container">
+                    <span class="bar-label">${localizeDate(date).slice(0,5)}</span>
+                    <div class="bar" style="width:${barWidth}px"></div>
+                    <span class="bar-value">${count}</span>
+                </div>`;
+            });
+            document.getElementById('dailyChart').innerHTML = html || '<p>No data</p>';
+        }
+
+        function updateHourlyChart() {
+            const today = isoDate();
+            const hourly = {};
+
+            for (let h = 0; h < 24; h++) hourly[h] = 0;
+
+            commentLogs.filter(l => l.date === today).forEach(l => {
+                hourly[l.hour] = (hourly[l.hour] || 0) + 1;
+            });
+
+            const maxCount = Math.max(...Object.values(hourly), 1);
+            let html = '';
+            
+            for (let h = 0; h < 24; h++) {
+                const count = hourly[h] || 0;
+                const barWidth = Math.max(20, (count / maxCount) * 200);
+                html += `<div class="bar-container">
+                    <span class="bar-label">${h.toString().padStart(2,'0')}:00</span>
+                    <div class="bar" style="width:${barWidth}px"></div>
+                    <span class="bar-value">${count}</span>
+                </div>`;
+            }
+            document.getElementById('hourlyChart').innerHTML = html;
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
